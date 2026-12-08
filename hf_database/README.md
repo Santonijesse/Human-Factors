@@ -38,33 +38,3 @@ sqlite3 human_factors.db
 .read attach_raw.sql
 SELECT * FROM raw_myo WHERE experiment = 4 AND subject = 'L' LIMIT 5;
 ```
-
-## Hosting online (GitHub Pages)
-
-Check that the IRB / data agreement allows the data to be public first: anyone with the link can browse
-the data, download CSVs, and query every summary table. GitHub Pages is free for public repositories
-(a private repository needs a paid plan).
-
-1. Build and publish:
-
-   ```
-   python3 build_site.py --push
-   ```
-
-   This commits `site/` as the whole `gh-pages` branch and force-pushes it to `origin`. The main branch and
-   your working files are not touched, and only one commit is kept on `gh-pages`, so old copies of the data
-   don't pile up. The first push uploads ~110 MB; later pushes only send files that changed.
-
-2. Once, on GitHub: **Settings → Pages → Build and deployment → Deploy from a branch**, branch `gh-pages`,
-   folder `/ (root)`, Save.
-
-3. After a minute or two the site is at `https://santonijesse.github.io/Human-Factors/`.
-
-To update the data: run `build_db.py`, then `build_site.py --push` again.
-
-### Embed in Google Sites
-
-Insert → Embed → By URL, and paste the github.io address. Resize the embed box to be tall enough for the charts.
-
-If the CSV download buttons do nothing inside the embed (Google Sites can restrict downloads from embedded
-frames), add a plain link on the page to the github.io address so people can open the full app in its own tab.
