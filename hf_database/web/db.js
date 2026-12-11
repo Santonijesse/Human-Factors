@@ -1,11 +1,11 @@
 'use strict';
 
 /*
-The database side of the webpage, everything runs in the visitor's browser
-build_site.py splits human_factors.db into core.db (sessions, bins, robot log, catalogue) plus one
-file per summary column. core.db opens in SQLite compiled to WebAssembly (sql.js), & each sensor
-table is filled in the first time a filter, chart, or SQL query uses it, so visitors only download what they look at
-Every identifier that reaches SQL is checked against the catalogue & every value is a parameter
+Database side of the webpage, everything runs in the visitor's browser
+build_site.py splits human_factors.db into core.db (sessions, bins, robot log, column list) plus one file
+per summary column. core.db opens in SQLite through WebAssembly (sql.js) & each sensor table gets filled
+the first time a filter, chart, or SQL query needs it, so visitors only download what they look at
+Every name that reaches SQL is checked against the catalog & every value is passed as a parameter
 
 A filter spec (built by app.js) looks like:
     {sessions: [[1, 'R'], [2, 'L']],               empty = all sessions
@@ -78,7 +78,7 @@ function asError(err) {
 }
 
 
-/* ── Loading ───────────────────────────────────────────────────────────────── */
+// Loading
 
 // Download a file from the data folder, unzipping .gz files on the way in
 async function fetchData(file, bust = true) {
@@ -105,7 +105,7 @@ function megabytes(bytes) {
   return `${(bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)} MB`;
 }
 
-// Open core.db & read the catalogue. Returns what app.js needs to draw the filters
+// Open core.db & read the catalog, returns what app.js needs to draw the filters
 async function openDatabase() {
   let SQL;
   store.onStatus('Starting SQLite…');
@@ -163,8 +163,8 @@ function addFunctions(db) {
 
 /*
 Make sure sensor tables have their rows & columns before a query uses them
-keys are 'sensor' (rows only) or 'sensor.column'. Loads run one after another so two
-queries asking for the same column don't fill it twice
+keys are 'sensor' (rows only) or 'sensor.column'
+Loads run one at a time so two queries asking for the same column don't fill it twice
 */
 function loadData(keys) {
   const job = store.queue.then(() => fillData(keys));
@@ -243,7 +243,7 @@ function fillColumns(sensor, picked) {
 }
 
 
-/* ── Catalogue ─────────────────────────────────────────────────────────────── */
+// Catalog
 
 // What the database contains: summary columns, sessions, robot labels
 function readCatalog() {
@@ -315,7 +315,7 @@ function tableSchema() {
 }
 
 
-/* ── Filters to SQL ────────────────────────────────────────────────────────── */
+// Filters to SQL
 
 // Check that a value from the page is a usable number
 function number(value, what) {
@@ -329,7 +329,7 @@ function number(value, what) {
   return result;
 }
 
-// A number written into SQL text, always with a decimal point so SQLite never divides as integers
+// Number written into SQL text, always with a decimal point so SQLite doesn't do integer division
 function sqlNumber(value) {
   return Number.isInteger(value) ? value.toFixed(1) : String(value);
 }
@@ -359,9 +359,8 @@ function specColumns(spec) {
 }
 
 /*
-FROM & WHERE shared by summary rows & charts. Returns {fromSql, whereSql, params, columns}
-The bins table drives the query, each sensor that a selected column or condition uses
-is LEFT JOINed on (experiment, subject, t_bin)
+FROM & WHERE shared by summary rows & charts, returns {fromSql, whereSql, params, columns}
+Starts from the bins table & LEFT JOINs any sensor a column or condition uses on (experiment, subject, t_bin)
 */
 function binFilter(spec) {
   const cat = store.catalog, params = [], where = [];
@@ -465,7 +464,7 @@ function groupKeys(spec) {
   return [...new Map(keys.map(k => [k.join('\u0000'), k])).values()];
 }
 
-// Rows for the results table: one per time bin, or one per group. Returns {sql, order, params}
+// Rows for the results table (one per time bin or one per group), returns {sql, order, params}
 function summarySql(spec) {
   const cat = store.catalog;
   const {fromSql, whereSql, params, columns} = binFilter(spec);
@@ -525,7 +524,7 @@ function inlineSql(sql, params) {
 }
 
 
-/* ── What app.js asks for ──────────────────────────────────────────────────── */
+// Requests from app.js
 
 // Results table on the Summaries tab, one page at a time
 async function summaryQuery(spec, offset, limit) {
@@ -588,9 +587,9 @@ function robotSegments(experiment, subject, anchor) {
 }
 
 /*
-Sensor tables & columns that console SQL names, found by matching words in the text
-A sensor's every column is included when the SQL selects * (but not for COUNT(*))
-Returns {keys, bytes} so the page can ask before a large download
+Find the sensor tables & columns console SQL uses by matching words in the text
+SELECT * pulls in every column of a sensor (COUNT(*) doesn't)
+Returns {keys, bytes} so the page can ask before a big download
 */
 function sqlColumns(sql) {
   const words = new Set(sql.toLowerCase().match(/[a-z_][a-z0-9_]*/g) || []);
@@ -619,7 +618,7 @@ function sqlColumns(sql) {
   return {keys, bytes};
 }
 
-// Run one statement read-only. Changes are blocked, & the copy lives in this tab only anyway
+// Run one statement read-only, changes are blocked (& the copy only lives in this tab anyway)
 function readOnly(sql, run) {
   const statements = store.db.iterateStatements(sql);
   const first = statements.next();
@@ -664,7 +663,7 @@ async function runConsole(sql) {
 }
 
 
-/* ── Downloads ─────────────────────────────────────────────────────────────── */
+// Downloads
 
 // One CSV line, quoting the way Python's csv module does
 function csvLine(values) {

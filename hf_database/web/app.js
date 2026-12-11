@@ -1,5 +1,5 @@
 'use strict';
-/* Human factors study data: draws the page. db.js answers the queries in the browser. */
+// Draws the page, db.js answers the queries in the browser
 
 const PAGE_SIZE = 200;
 const NONE = '\u0000none';  // stands for "no robot activity" in the robot filters
@@ -33,7 +33,7 @@ const state = {
   status: 'Opening the database…',
 };
 
-/* ── Small helpers ─────────────────────────────────────────────────────────── */
+// Small Helpers
 const $ = (selector, root = document) => root.querySelector(selector);
 
 function h(tag, props = {}, ...children) {
@@ -94,7 +94,7 @@ function fillSelect(select, values, text) {
   select.disabled = !values.length;
 }
 
-/* ── Formatting ────────────────────────────────────────────────────────────── */
+// Formatting
 function clockTime(epoch, withDate = false, seconds = true) {
   const date = new Date(epoch * 1000);
   const time = date.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined, hourCycle: 'h23'});
@@ -169,7 +169,7 @@ function renderTable(table, columns, rows, emptyText, anchor, verbatim = false) 
     h('tbody', {}, body.length ? body : h('tr', {}, h('td', {colspan: String(columns.length || 1), class: 'empty'}, emptyText))));
 }
 
-/* ── Sessions ──────────────────────────────────────────────────────────────── */
+// Sessions
 const sessionKey = s => JSON.stringify([s.experiment, s.subject]);
 const sessionName = s => `Experiment ${s.experiment}, user ${s.subject}`;
 
@@ -211,7 +211,7 @@ function setShownSessions(on) {
   filtersChanged();
 }
 
-/* ── Filter controls ───────────────────────────────────────────────────────── */
+// Filter Controls
 function updateTimeInputs() {
   const anchor = $('#time-anchor').value;
   $('#time-relative').hidden = anchor === 'clock';
@@ -230,7 +230,7 @@ function renderRobotFilters() {
       filtersChanged();
     }, value === NONE ? 'No robot activity, or not applicable' : null)));
     if (options.length <= 9) return h('div', {class: 'robot-group'}, h('div', {class: 'label'}, label(name)), toggles);
-    // long lists (like the logged action text) start folded so the short ones stay easy to scan
+    // Long lists (like the action text) start collapsed so the short ones are easy to scan
     return h('details', {class: 'robot-group', open: chosen.size > 0},
       h('summary', {class: 'label'}, `${label(name)} (${values[name].length} values)`), toggles);
   }));
@@ -324,7 +324,7 @@ function updateGroupingState() {
   for (const id of ['#aggregate-head', '#aggregate-options']) $(id).classList.toggle('dimmed', !grouped);
 }
 
-/* ── Building the query ────────────────────────────────────────────────────── */
+// Building the Query
 function toEpoch(value) {
   return value ? new Date(value).getTime() / 1000 : null;
 }
@@ -402,7 +402,7 @@ function renderResults() {
   $('#next-page').disabled = last >= r.total;
 }
 
-/* ── Strip chart ───────────────────────────────────────────────────────────── */
+// Strip Chart
 function timeScale(min, max) {
   if (min === max) { min -= 30; max += 30; }
   const step = TIME_STEPS.find(s => (max - min) / s <= 10) || TIME_STEPS[TIME_STEPS.length - 1];
@@ -473,7 +473,7 @@ function drawLines(target, data, segments, anchor) {
   drawGrid(root, xs, X, true, m.top, m.top + ph);
   drawGrid(root, ys, Y, false, m.left, m.left + pw);
 
-  if (band) {  // the robot's phases, like an event-marker channel above the traces
+  if (band) {  // Robot phases drawn as a strip above the traces
     const colors = bandColors(), key = state.meta.robot.labels[0];
     root.append(svg('text', {class: 'band-name', x: m.left - 8, y: band - 8, 'text-anchor': 'end'}, 'Robot'));
     for (const seg of segments) {
@@ -611,7 +611,7 @@ async function renderChart() {
   }
 }
 
-/* ── Downloads ─────────────────────────────────────────────────────────────── */
+// Downloads
 // Build a CSV in the browser & hand it over, errors go to the notice box
 async function startDownload(job, noticeSelector) {
   try {
@@ -622,7 +622,7 @@ async function startDownload(job, noticeSelector) {
   }
 }
 
-/* ── SQL console ───────────────────────────────────────────────────────────── */
+// SQL Console
 function exampleSql() {
   const {meta} = state;
   const key = meta.default_columns[0] || Object.keys(state.columnIndex).find(k => state.columnIndex[k].stat === 'mean');
@@ -680,7 +680,7 @@ async function runSql() {
   }
 }
 
-/* ── Tabs, reset and start-up ──────────────────────────────────────────────── */
+// Tabs, Reset, & Start Up
 const TABS = ['summary', 'sql'];
 
 function showTab(name) {

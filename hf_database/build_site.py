@@ -57,6 +57,7 @@ Publish site/ as the whole gh-pages branch, replacing what was there
 The commit is made from a temporary index, so the main branch & working files aren't touched
 Only one commit is kept, so old copies of the data don't pile up in the repository
 '''
+
 def push(site, remote, branch):
     git_dir = git('rev-parse', '--absolute-git-dir', cwd=cfg.HERE)
     built_at = json.loads((site / 'data' / 'manifest.json').read_text())['built_at']

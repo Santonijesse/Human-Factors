@@ -6,7 +6,7 @@ import pandas as pd
 
 import study_config as cfg
 
-# Find, load, & summarise raw sensor CSVs (same behaviour as the notebook's pipeline)
+# Find, load, & summarize raw sensor CSVs (same steps as the notebook's pipeline)
 
 KEYS = ['experiment', 'subject', 't_bin']
 
@@ -38,7 +38,7 @@ def parse_subject(folder):
     return 'R' if 'right' in lower else 'L' if 'left' in lower else folder
 
 
-# Numeric epoch time in s, ms, us, or ns -> float seconds (unit inferred from magnitude)
+# Epoch time in s, ms, us, or ns -> seconds (unit is guessed from how big the numbers are)
 def to_epoch_seconds(values):
     t = pd.to_numeric(values, errors='coerce').astype(float)
 
@@ -76,9 +76,10 @@ def discover(root=None, sensors=None):
 
 
 '''
-Read one session's CSV(s): harmonise headers, convert time to epoch seconds, sort by time
-Returns None when every file is empty, so the caller can treat the session as missing
+Read one session's CSV(s): clean up headers, convert time to epoch seconds, & sort by time
+Returns None when every file is empty so the session gets skipped
 '''
+
 def load_session(sensor, paths):
     spec = cfg.SENSORS[sensor]
     frames = []
@@ -108,7 +109,7 @@ def load_session(sensor, paths):
 
         steps = df['timestamp'].diff()
 
-        # e.g. the PC clock being corrected mid-recording
+        # Time jumping backwards, usually the PC clock getting corrected mid recording
         if (steps < 0).any():
             print(f'  ! {path.name}: {(steps < 0).sum()} backward time jump(s), '
                   f'largest {-steps.min():.2f} s; rows re-sorted by time')
@@ -138,11 +139,13 @@ def wrap_deg(angle):
 
 
 '''
-One session's samples -> one row per (experiment, subject, t_bin)
-t_bin is the bin's start in epoch seconds, on the same grid for every sensor. Numeric columns
-get '<column>_<stat>' for each stat, text columns take the bin's first value, & n_samples
-counts the raw rows behind each bin
+Collapse one session's samples into one row per (experiment, subject, t_bin)
+t_bin is the start of each bin in epoch seconds, same bins for every sensor
+    - numeric columns get <column>_<stat> for each stat
+    - text columns keep the first value in the bin
+    - n_samples counts the raw rows in each bin
 '''
+
 def collapse(df, sensor, bin_s=None, stats=None):
     spec = cfg.SENSORS[sensor]
     bin_s, stats = bin_s or cfg.BIN_S, stats or spec.get('stats', cfg.STATS)

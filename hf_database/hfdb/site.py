@@ -10,14 +10,15 @@ from .db import KEYS, q
 
 '''
 Export the database as a static website for GitHub Pages
-The browser opens the data in SQLite compiled to WebAssembly (sql.js), so no server is needed
-Downloading all of human_factors.db on every visit would be too much, so it is split up:
-  data/core.db.gz                  sessions, bins, robot log, & the catalogue, plus every sensor
-                                   table with its schema but no rows
-  data/<sensor>/rows.u8.gz         one byte per bins rowid, 1 where the sensor has that bin
-  data/<sensor>/<column>.f64.gz    the column's values (float64, NaN for NULL) in bins rowid order
-  data/manifest.json               what is where & how big, read first by the webpage
-The webpage fills a sensor table's rows & columns the first time a filter, chart, or SQL query uses them
+The browser runs SQLite through WebAssembly (sql.js), so no server is needed
+human_factors.db is too big to download every visit, so it gets split up
+-------------------------------------------------------------------------------------------------------
+data/core.db.gz                 | Sessions, bins, robot log, & column list, plus empty sensor tables
+data/<sensor>/rows.u8.gz        | One byte per bins rowid, 1 where the sensor has data for that bin
+data/<sensor>/<column>.f64.gz   | The column's values (float64, NaN for NULL) in bins rowid order
+data/manifest.json              | What's where & how big, the webpage reads this first
+-------------------------------------------------------------------------------------------------------
+The webpage fills in a sensor's rows & columns the first time a filter, chart, or SQL query needs them
 '''
 
 WEB = Path(__file__).resolve().parent.parent / 'web'
@@ -73,7 +74,7 @@ def export(db_path, out_dir):
                                   (table,)).fetchone()
             core.execute(sql)
 
-        # bins in key order, its rowids are what the column files line up with
+        # Copy bins in key order, the column files line up with its rowids
         for table in CORE_TABLES:
             order = 'ORDER BY experiment, subject, t_bin' if table == 'bins' else ''
             core.execute(f'INSERT INTO main.{q(table)} SELECT * FROM src.{q(table)} {order}')
@@ -99,10 +100,11 @@ def export(db_path, out_dir):
 
 
 '''
-Row mask & one file per column for a sensor table
-Rows are matched to bins on (experiment, subject, t_bin) & written in bins rowid order,
-which is the order the webpage inserts them in, so row k of every column file is rowid k
+Write a sensor's row mask & one file per column
+Rows are matched to bins on (experiment, subject, t_bin) & written in bins rowid order
+The webpage inserts them in that same order, so row k of each column file is rowid k
 '''
+
 def export_sensor(core, sensor, n_bins, data):
     join = (f'FROM main.bins AS b JOIN src.{q(sensor)} AS s ON '
             + ' AND '.join(f's.{k} = b.{k}' for k in KEYS))

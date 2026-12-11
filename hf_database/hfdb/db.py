@@ -3,11 +3,10 @@ import sys
 from pathlib import Path
 
 '''
-Shared SQL helpers, & the raw CSV views for the sqlite3 shell
-Summaries live in the database file. Raw samples stay in one CSV per sensor & session,
-attach_raw.sql (written by build_db.py) exposes them as TEMP views named raw_<sensor>, built from
-CSV virtual tables. The CSV module only allows itself in the TEMP schema (SQLITE_VTAB_DIRECTONLY),
-which is why nothing raw is stored in the database file itself, only the registry of files in raw_files
+Shared SQL helpers & the raw CSV views for the sqlite3 shell
+Summaries live in the database file, raw samples stay in one CSV per sensor & session
+attach_raw.sql (written by build_db.py) turns those CSVs into TEMP views named raw_<sensor>
+SQLite's CSV extension only works in TEMP, so the database just keeps a list of the files (raw_files)
 '''
 
 KEYS = ['experiment', 'subject', 't_bin']
@@ -27,7 +26,7 @@ def lit(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-# CSV cells arrive as text, empty cells become NULL rather than CAST's 0
+# CSV cells come in as text, empty cells become NULL instead of 0
 def _typed(name, kind):
     value = f"NULLIF({q(name)}, '')"
 
@@ -38,12 +37,12 @@ def _typed(name, kind):
 
 
 '''
-SQL creating one CSV virtual table per raw file & one TEMP view raw_<sensor> per sensor
-Each view is a UNION ALL with experiment & subject as constants, so a query that filters
-raw_<sensor> on experiment & subject only opens the matching files. Returns (statements, missing_files)
-With relative=True the paths stay relative to base_dir (for the sqlite3 shell script build_db.py writes),
-otherwise they are absolute
+SQL for one CSV virtual table per raw file & one TEMP view raw_<sensor> per sensor
+Each view stacks its files with UNION ALL, so filtering on experiment & subject only opens those files
+relative = True keeps paths relative to base_dir (for attach_raw.sql), otherwise they're absolute
+Returns (statements, missing_files)
 '''
+
 def raw_statements(conn, base_dir, relative=False):
     rows = conn.execute('SELECT sensor, experiment, subject, path, columns FROM raw_files '
                         'ORDER BY sensor, experiment, subject').fetchall()
@@ -65,7 +64,7 @@ def raw_statements(conn, base_dir, relative=False):
     for sensor, parts in by_sensor.items():
         names, kinds = [], {}
 
-        # Union of columns, in case files differ between sessions
+        # Combine columns in case files differ between sessions
         for *_, columns in parts:
             for name, kind in columns:
                 if name not in kinds:

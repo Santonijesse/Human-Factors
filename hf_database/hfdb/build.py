@@ -15,16 +15,18 @@ from .db import KEYS, SESSION_KEYS, q
 
 '''
 Build the SQLite database from the raw recordings
-Tables (all keyed, with foreign keys back to experiments):
-  experiments      one row per (experiment, subject): start/end on the epoch clock, robot task
-                   start/end, sensors present, plus any columns from sessions.csv
-  bins             every time bin that has sensor data, with time since session start (t_rel),
-                   time since robot task start (t_robot) & the robot action active at that time
-  robot_segments   the robot's state log as intervals (t_start, t_end, action, phase, ...)
-  <sensor>         one summary table per sensor: n_samples plus <channel>_<stat> per bin
-  summary_columns  catalogue of the summary columns (sensor, column, channel, stat)
-  raw_files        registry of the per-session raw CSVs read through the CSV extension
-  meta             bin width, stats, build time
+Every table links back to experiments
+-------------------------------------------------------------------------------------------------------
+experiments      | One row per (experiment, subject): start/end times, robot start/end, sensors used,
+                 | & any extra columns from sessions.csv
+bins             | Every time bin with sensor data, time since start (t_rel), time since robot start
+                 | (t_robot), & what the robot was doing at that time
+robot_segments   | The robot's log as time intervals (t_start, t_end, action, phase, ...)
+<sensor>         | One summary table per sensor: n_samples plus <channel>_<stat> per bin
+summary_columns  | List of every summary column (sensor, column, channel, stat)
+raw_files        | Where each session's raw CSV is saved
+meta             | Bin size, stats, & build time
+-------------------------------------------------------------------------------------------------------
 '''
 
 ROBOT_FIELDS = ('phase', 'distance', 'height')
@@ -117,7 +119,7 @@ def build(data_root=None, db_path=None, raw_dir=None):
     finally:
         conn.close()
 
-    # Atomic: anything reading the database sees the old or the new file, never half
+    # Swap the new file in all at once so nothing ever reads a half written database
     os.replace(tmp, db_path)
     remove_stale_raw(raw_dir, raw_registry, db_path.parent)
     write_shell_script(db_path, statements)
@@ -128,7 +130,7 @@ def build(data_root=None, db_path=None, raw_dir=None):
           f'in {time.perf_counter() - started:.0f} s')
 
 
-# Write one session's normalised samples as comma-separated CSV (what the CSV extension reads)
+# Save one session's cleaned up samples as a CSV (what the CSV extension reads)
 def write_raw_csv(df, sensor, experiment, subject, raw_dir, base_dir):
     folder = raw_dir / sensor
     folder.mkdir(parents=True, exist_ok=True)
@@ -156,7 +158,7 @@ def write_raw_csv(df, sensor, experiment, subject, raw_dir, base_dir):
     }
 
 
-# Run-length encode the robot's state log: one row per stretch of unchanged action/speed
+# Shrink the robot's log to one row per stretch where the action/speed stays the same
 def robot_segments(logs):
     parts = []
 
@@ -202,7 +204,7 @@ def robot_labels(segments):
     return [c for c in ROBOT_FIELDS if c in labels] + [c for c in labels if c not in ROBOT_FIELDS]
 
 
-# One row per session. start_time is the first sample of any sensor, aligned to the bin grid
+# One row per session, start_time is the first sample from any sensor (lined up with the bins)
 def session_table(raw_registry, segments, bin_s, details_csv=None):
     sessions = (raw_registry.groupby(SESSION_KEYS)
                 .agg(start_time=('t_start', 'min'), end_time=('t_end', 'max'),
@@ -265,7 +267,7 @@ def time_bins(tables, segments, experiments):
                              left_on='t_bin', right_on='t_start', by=SESSION_KEYS,
                              direction='backward')
 
-        # False after a segment ended or before the first
+        # False if the bin is after a segment ended or before the first one
         inside = keys['t_bin'] < keys['t_end']
 
         for label in labels:
@@ -311,7 +313,7 @@ def sql_type(series):
     return 'TEXT'
 
 
-# CREATE TABLE from the frame's columns (so code & schema can't drift), then insert
+# Make the table from the dataframe's columns so the schema always matches, then insert
 def write_table(conn, name, df, pk, fks=()):
     columns = [f'{q(c)} {sql_type(df[c])}{" NOT NULL" if c in pk else ""}' for c in df.columns]
     constraints = [f'PRIMARY KEY ({", ".join(map(q, pk))})']
@@ -335,7 +337,7 @@ def remove_stale_raw(raw_dir, registry, base_dir):
             path.unlink()
 
 
-# attach_raw.sql: the same raw_<sensor> views for the sqlite3 command-line shell
+# Write attach_raw.sql, which sets up the raw_<sensor> views in the sqlite3 shell
 def write_shell_script(db_path, statements):
     ext = Path(os.path.relpath(Path(cfg.EXT_DIR) / 'csv', db_path.parent)).as_posix()
     header = (
